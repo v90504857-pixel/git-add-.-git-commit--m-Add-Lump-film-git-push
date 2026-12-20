@@ -1,0 +1,100 @@
+name: Render film
+on:
+  workflow_dispatch:
+    inputs:
+      frames:
+        description: "Quick test: frame range like 0-59 (one job). Leave EMPTY to render the full film in parallel."
+        required: false
+        default: "0-59"
+env:
+  REMOTION_GL: swangle
+  CONCURRENCY: "4"
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      full: ${{ steps.m.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: m
+        env:
+          FRAMES: ${{ inputs.frames }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          frames = os.environ.get("FRAMES", "").strip()
+          out = os.environ["GITHUB_OUTPUT"]
+          if frames:
+              chunks = [{"i": 0, "range": frames}]
+              full = "false"
+          else:
+              total = int(subprocess.check_output(["node", "tools/run-ts.mjs", "tools/frame_count.ts"]).decode().split()[-1])
+              n = 12
+              size = -(-total // n)
+              chunks = []
+              for i in range(n):
+                  a = i * size
+                  b = min(total - 1, a + size - 1)
+                  if a <= b:
+                      chunks.append({"i": i, "range": f"{a}-{b}"})
+              full = "true"
+          print("chunks:", chunks)
+          with open(out, "a") as f:
+              f.write("matrix=" + json.dumps({"include": chunks}) + "\n")
+              f.write("full=" + full + "\n")
+          PY
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm-dev libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2t64
+      - run: npm ci
+      - run: npx remotion browser ensure
+      - name: Render frames ${{ matrix.range }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Film out/part_${{ matrix.i }}.mp4 --gl=swangle --concurrency=4 --crf=18 --muted --frames=${{ matrix.range }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.i }}
+          path: out/part_${{ matrix.i }}.mp4
+          if-no-files-found: error
+  join:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - name: Join parts (and add the voice if this is the full film)
+        run: |
+          mkdir -p out
+          ls -la parts
+          for f in $(ls parts/part_*.mp4 | sort -V); do echo "file '$PWD/$f'" >> list.txt; done
+          cat list.txt
+          if [ "${{ needs.plan.outputs.full }}" = "true" ]; then
+            ffmpeg -y -f concat -safe 0 -i list.txt -c copy joined.mp4
+            ffmpeg -y -i joined.mp4 -i public/voice.mp3 -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out/Lump_v1.mp4
+          else
+            ffmpeg -y -f concat -safe 0 -i list.txt -c copy out/Lump_test.mp4
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lump_v1
+          path: out/*.mp4

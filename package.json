@@ -1,0 +1,42 @@
+{
+  "name": "locked-look-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.3.0",
+    "@remotion/bundler": "4.0.541",
+    "@remotion/cli": "4.0.541",
+    "@remotion/google-fonts": "4.0.541",
+    "@remotion/renderer": "4.0.541",
+    "@remotion/three": "4.0.541",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "remotion": "4.0.541",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.12",
+    "@types/three": "0.180.0",
+    "typescript": "5.9.2"
+  },
+  "overrides": {
+    "@remotion/renderer": "4.0.541",
+    "@remotion/bundler": "4.0.541",
+    "@remotion/compositor-linux-x64-gnu": "4.0.541",
+    "@remotion/compositor-linux-x64-musl": "4.0.541",
+    "@remotion/studio": "4.0.541",
+    "@remotion/studio-shared": "4.0.541",
+    "@remotion/streaming": "4.0.541",
+    "@remotion/paths": "4.0.541",
+    "@remotion/sdk": "4.0.541",
+    "@remotion/media-utils": "4.0.541",
+    "@remotion/shapes": "4.0.541",
+    "@remotion/layout-utils": "4.0.541",
+    "@remotion/player": "4.0.541",
+    "@remotion/zod-types": "4.0.541"
+  }
+}
